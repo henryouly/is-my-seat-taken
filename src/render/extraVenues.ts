@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VenueType } from '../game/types';
 import { createCheckerTexture, createWoodPlankTexture } from './faceTextures';
 import { VenueTheme } from './palette';
+import { InteractiveProp } from './venueDecor';
 
 export interface VenueHelperApi {
   addBox: (
@@ -31,8 +32,10 @@ export function buildExtraVenueStage(
   group: THREE.Group,
   theme: VenueTheme,
   animatedProps: Array<(elapsed: number) => void>,
+  interactiveProps: InteractiveProp[],
   api: VenueHelperApi
 ): boolean {
+  void interactiveProps;
   const { addBox, addWindowWall } = api;
 
   switch (venue) {
