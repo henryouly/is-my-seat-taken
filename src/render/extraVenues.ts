@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { VenueType } from '../game/types';
 import { createCheckerTexture, createWoodPlankTexture } from './faceTextures';
 import { VenueTheme } from './palette';
-import { InteractiveProp } from './venueDecor';
+import {
+  addDriftingParticles,
+  addSteamWisps,
+  InteractiveProp,
+} from './venueDecor';
 
 export interface VenueHelperApi {
   addBox: (
@@ -35,7 +39,6 @@ export function buildExtraVenueStage(
   interactiveProps: InteractiveProp[],
   api: VenueHelperApi
 ): boolean {
-  void interactiveProps;
   const { addBox, addWindowWall } = api;
 
   switch (venue) {
@@ -86,6 +89,67 @@ export function buildExtraVenueStage(
       };
       addStudyTable(-1.05);
       addStudyTable(1.35);
+
+      // Open books on study tables + rolling wooden library ladder + spinning brass globe!
+      for (const tz of [-1.05, 1.35]) {
+        addBox(group, 0.28, 0.04, 0.2, 0xfffaf0, 0.15, 0.64, tz, 0.8);
+        addBox(group, 0.24, 0.04, 0.18, 0xf2e8d4, 1.25, 0.64, tz + 0.08, 0.8);
+      }
+      // Rolling oak ladder leaning against the bookshelves
+      const ladder = new THREE.Group();
+      addBox(ladder, 0.06, 2.05, 0.06, 0x8f623c, -0.2, 1.02, 0);
+      addBox(ladder, 0.06, 2.05, 0.06, 0x8f623c, 0.2, 1.02, 0);
+      for (let r = 0; r < 5; r++) {
+        addBox(ladder, 0.4, 0.045, 0.05, 0xa8764c, 0, 0.35 + r * 0.36, 0);
+      }
+      ladder.position.set(2.35, 0.04, 2.48);
+      ladder.rotation.x = -0.22;
+      group.add(ladder);
+
+      // Antique rotating globe on pedestal
+      const globeGroup = new THREE.Group();
+      globeGroup.position.set(-2.65, 0.04, 2.25);
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.22, 0.62, 12),
+        new THREE.MeshStandardMaterial({ color: 0x5c3e29, roughness: 0.7 })
+      );
+      stand.position.y = 0.31;
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0x6ca3ad, roughness: 0.5 })
+      );
+      sphere.position.y = 0.84;
+      const brassRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.025, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.3, metalness: 0.4 })
+      );
+      brassRing.position.y = 0.84;
+      globeGroup.add(stand, sphere, brassRing);
+      group.add(globeGroup);
+      interactiveProps.push({
+        id: 'library-globe',
+        label: 'Antique Globe',
+        toast: 'Spin! Plotting your next cozy reading getaway!',
+        mesh: globeGroup,
+        bounceTarget: sphere,
+      });
+      animatedProps.push((t) => {
+        sphere.rotation.y = t * 0.45;
+      });
+      // Sunlit golden dust motes drifting through the reading windows
+      addDriftingParticles(
+        group,
+        {
+          count: 12,
+          color: 0xffeeb5,
+          size: 0.032,
+          xRange: [-3.1, -1.1],
+          yRange: [0.5, 2.0],
+          zRange: [-2.0, 2.1],
+          emissive: true,
+        },
+        animatedProps
+      );
       return true;
     }
 
@@ -145,6 +209,63 @@ export function buildExtraVenueStage(
       // Center sheltered cabin table
       addBox(group, 1.65, 0.08, 0.74, 0xa87449, 0, 0.58, 0.5, 0.55);
       addBox(group, 0.16, 0.54, 0.16, 0x4e3929, 0, 0.28, 0.5);
+
+      // Cute perched white harbor seagull + fluttering red bow pennant + stern sea-foam wake!
+      const gull = new THREE.Group();
+      const gullBody = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfffdf8, roughness: 0.6 })
+      );
+      gullBody.scale.set(1, 0.85, 1.3);
+      const gullHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfffdf8, roughness: 0.6 })
+      );
+      gullHead.position.set(0, 0.12, 0.1);
+      const beak = new THREE.Mesh(
+        new THREE.ConeGeometry(0.03, 0.11, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf2a841, roughness: 0.5 })
+      );
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.11, 0.2);
+      gull.add(gullBody, gullHead, beak);
+      gull.position.set(-2.78, 0.86, -2.05);
+      group.add(gull);
+      interactiveProps.push({
+        id: 'ferry-gull',
+        label: 'Harbor Seagull',
+        toast: 'Squawk! Hopes someone drops a salty pretzel!',
+        mesh: gull,
+        bounceTarget: gull,
+      });
+
+      // Bow mast with fluttering red pennant flag
+      addBox(group, 0.06, 1.3, 0.06, 0xfffdf8, -1.25, 0.7, -2.92);
+      const pennant = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.22, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0xe25d4f, roughness: 0.6 })
+      );
+      pennant.position.set(-1.0, 1.24, -2.92);
+      group.add(pennant);
+
+      // Animated white sea-foam wake behind stern (+z)
+      addDriftingParticles(
+        group,
+        {
+          count: 10,
+          color: 0xffffff,
+          size: 0.09,
+          xRange: [-2.2, 2.2],
+          yRange: [-0.22, -0.15],
+          zRange: [2.95, 3.6],
+          speedZ: 0.65,
+        },
+        animatedProps
+      );
+      animatedProps.push((t) => {
+        gull.rotation.y = Math.sin(t * 1.7) * 0.35;
+        pennant.rotation.y = Math.sin(t * 5.2) * 0.28;
+      });
       return true;
     }
 
@@ -170,23 +291,47 @@ export function buildExtraVenueStage(
         addBox(group, 1.65, 0.09, 0.66, 0xfffaf0, -1.55, 0.58, tz, 0.3);
         addBox(group, 1.7, 0.04, 0.7, 0xc8d2da, -1.55, 0.56, tz, 0.25);
         addBox(group, 0.14, 0.54, 0.14, 0xb8c2ca, -1.55, 0.28, tz, 0.3);
-        // Cute milkshake glass
+        // Cute milkshake glass + red ketchup & yellow mustard bottles!
         const cup = new THREE.Mesh(
           new THREE.CylinderGeometry(0.06, 0.045, 0.18, 12),
           new THREE.MeshStandardMaterial({ color: 0xf7a8b8, roughness: 0.25 })
         );
         cup.position.set(-1.35, 0.72, tz);
         group.add(cup);
+        addBox(group, 0.055, 0.16, 0.055, 0xd94545, -1.95, 0.7, tz - 0.12, 0.4);
+        addBox(group, 0.055, 0.16, 0.055, 0xf2c444, -1.95, 0.7, tz + 0.02, 0.4);
+        addBox(group, 0.1, 0.12, 0.08, 0xc8d2da, -1.78, 0.68, tz - 0.05, 0.25);
       };
       addBoothTable(-1.15);
       addBoothTable(1.42);
 
-      // Curved retro soda counter behind the chrome stools (+x)
+      // Curved retro soda counter behind the chrome stools (+x) + cherry pie cloche!
       addBox(group, 0.72, 0.82, 3.2, 0xd4555a, 2.45, 0.41, 0.0);
       addBox(group, 0.84, 0.09, 3.32, 0xfaf5eb, 2.42, 0.84, 0.0, 0.3);
+      const piePlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.2, 0.06, 16),
+        new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.6 })
+      );
+      piePlate.position.set(2.42, 0.92, -0.75);
+      const pieDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.42 })
+      );
+      pieDome.position.set(2.42, 0.92, -0.75);
+      group.add(piePlate, pieDome);
+
+      // Retro glowing neon accent bar on back diner wall
+      const neonMat = new THREE.MeshStandardMaterial({
+        color: 0xff8a94,
+        emissive: 0xf25c69,
+        emissiveIntensity: 0.85,
+      });
+      const neonBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.08), neonMat);
+      neonBar.position.set(-0.6, 1.56, 2.8);
+      group.add(neonBar);
 
       // Glowing miniature jukebox in the back-right corner!
-      addBox(group, 0.78, 1.35, 0.62, 0x6e353b, 2.15, 0.68, 2.45);
+      const jukebox = addBox(group, 0.78, 1.35, 0.62, 0x6e353b, 2.15, 0.68, 2.45);
       const jukeArchMat = new THREE.MeshStandardMaterial({
         color: 0xffd570,
         emissive: 0xf29f4b,
@@ -197,8 +342,16 @@ export function buildExtraVenueStage(
       jukeTop.rotation.z = Math.PI;
       jukeTop.position.set(2.15, 1.35, 2.45);
       group.add(jukeTop);
+      interactiveProps.push({
+        id: 'diner-jukebox',
+        label: 'Retro Jukebox',
+        toast: 'Clink! Dropped a nickel into the classic jukebox!',
+        mesh: jukebox,
+        bounceTarget: jukebox,
+      });
       animatedProps.push((t) => {
         jukeArchMat.emissiveIntensity = 0.55 + Math.sin(t * 4.5) * 0.28;
+        neonMat.emissiveIntensity = 0.7 + Math.sin(t * 2.4) * 0.2;
       });
       return true;
     }
@@ -228,8 +381,48 @@ export function buildExtraVenueStage(
       );
       stage.position.set(0, 0.11, -2.55);
       group.add(stage);
-      addBox(group, 0.72, 0.42, 0.46, 0x262022, -0.45, 0.43, -2.52, 0.3);
+      const piano = addBox(group, 0.72, 0.42, 0.46, 0x262022, -0.45, 0.43, -2.52, 0.3);
       addBox(group, 0.58, 0.06, 0.12, 0xfaf5eb, -0.45, 0.46, -2.28, 0.2);
+
+      // Miniature upright double bass & brass saxophone stand on the jazz stage!
+      const bass = new THREE.Group();
+      const bassBody = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.14, 0.28, 6, 12),
+        new THREE.MeshStandardMaterial({ color: 0x9e5332, roughness: 0.45 })
+      );
+      bassBody.position.y = 0.48;
+      const bassNeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.03, 0.45, 8),
+        new THREE.MeshStandardMaterial({ color: 0x3b261d, roughness: 0.6 })
+      );
+      bassNeck.position.y = 0.85;
+      bass.add(bassBody, bassNeck);
+      bass.position.set(0.62, 0.22, -2.55);
+      bass.rotation.z = -0.14;
+      group.add(bass);
+      interactiveProps.push({
+        id: 'jazz-piano',
+        label: 'Stage Piano',
+        toast: 'Smooth midnight riff from the Starlight Quartet!',
+        mesh: piano,
+        bounceTarget: bass,
+      });
+
+      // Warm golden musical dust floating softly up from the jazz stage
+      addDriftingParticles(
+        group,
+        {
+          count: 10,
+          color: 0xffd778,
+          size: 0.04,
+          xRange: [-1.1, 1.1],
+          yRange: [0.55, 1.9],
+          zRange: [-2.8, -1.9],
+          speedY: 0.35,
+          emissive: true,
+        },
+        animatedProps
+      );
 
       // Warm amber stage light glow
       const spot = new THREE.PointLight(0xffcb78, 1.8, 7.5);
@@ -284,9 +477,26 @@ export function buildExtraVenueStage(
       addBox(group, 7.35, 2.1, 0.26, theme.wallColor, 0.15, 1.05, 2.8);
 
       // Stone hearth fireplace on back wall (+z) behind H1 & H2!
-      addBox(group, 2.1, 1.95, 0.68, 0x8f8a84, 0, 0.98, 2.55, 0.9);
+      const hearth = addBox(group, 2.1, 1.95, 0.68, 0x8f8a84, 0, 0.98, 2.55, 0.9);
       addBox(group, 2.28, 0.16, 0.78, 0x6b472e, 0, 1.48, 2.55);
       addBox(group, 1.15, 0.78, 0.35, 0x29211d, 0, 0.44, 2.38);
+      // Warm woven alpine rug in front of the fire + stacked firewood logs!
+      addBox(group, 2.4, 0.03, 1.25, 0xb84e48, 0, 0.055, 1.78, 0.92);
+      for (let i = 0; i < 3; i++) {
+        const log = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.42, 8),
+          new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.85 })
+        );
+        log.rotation.z = Math.PI / 2;
+        log.position.set(1.48, 0.12 + i * 0.12, 2.42);
+        group.add(log);
+      }
+      // Crossed miniature skis leaning against the back timber wall!
+      const ski1 = addBox(group, 0.1, 1.45, 0.05, 0xeb6a54, -2.1, 0.78, 2.6, 0.4);
+      ski1.rotation.z = 0.24;
+      const ski2 = addBox(group, 0.1, 1.45, 0.05, 0x4f8fc2, -2.1, 0.78, 2.56, 0.4);
+      ski2.rotation.z = -0.24;
+
       const fireMat = new THREE.MeshStandardMaterial({
         color: 0xffa83b,
         emissive: 0xff6b24,
@@ -298,13 +508,34 @@ export function buildExtraVenueStage(
       const hearthLight = new THREE.PointLight(0xff9442, 2.0, 7);
       hearthLight.position.set(0, 0.9, 1.95);
       group.add(hearthLight);
+      interactiveProps.push({
+        id: 'chalet-hearth',
+        label: 'Stone Hearth',
+        toast: 'Crackle! Toasty alpine pinewood fire!',
+        mesh: hearth,
+        bounceTarget: flame,
+      });
+      // Soft falling snowflakes drifting outside the snowy window (-x)!
+      addDriftingParticles(
+        group,
+        {
+          count: 18,
+          color: 0xffffff,
+          size: 0.045,
+          xRange: [-4.1, -3.5],
+          yRange: [0.3, 2.4],
+          zRange: [-2.4, 2.4],
+          speedY: -0.52,
+        },
+        animatedProps
+      );
       animatedProps.push((t) => {
         const f = 0.85 + Math.sin(t * 9.5) * 0.12 + Math.cos(t * 14.2) * 0.08;
         hearthLight.intensity = 1.9 * f;
         flame.scale.set(1, f, 1);
       });
 
-      // Rustic timber tables with warm fondue pots
+      // Rustic timber tables with warm steaming fondue pots
       const addChaletTable = (tx: number, tz: number, r: number) => {
         const top = new THREE.Mesh(
           new THREE.CylinderGeometry(r, r, 0.09, 20),
@@ -326,6 +557,7 @@ export function buildExtraVenueStage(
         );
         pot.position.set(tx, 0.69, tz);
         group.add(pot);
+        addSteamWisps(group, tx, 0.78, tz, animatedProps, 0xfff7e0);
       };
       addChaletTable(-2.45, -0.35, 0.44);
       addChaletTable(-0.35, -0.8, 0.62);
