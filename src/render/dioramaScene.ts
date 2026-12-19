@@ -10,6 +10,7 @@ import { CharacterActor, createCharacterActor } from './characterMesh';
 import { getTraitParticleTexture } from './faceTextures';
 import { HIGHLIGHT_COLORS, VENUE_THEMES } from './palette';
 import { buildVenueDiorama, SeatVisual } from './venueBuilder';
+import { InteractiveProp } from './venueDecor';
 
 export interface SceneCallbacks {
   onAssignSeat: (characterId: string, seatId: string) => void;
@@ -18,6 +19,7 @@ export interface SceneCallbacks {
   onHoverCharacter: (characterId: string | null) => void;
   onHoverSeat: (seatId: string | null) => void;
   onPokeCharacter: (characterId: string) => void;
+  onTriggerProp: (toast: string) => void;
   onPickupSound: () => void;
 }
 
@@ -52,6 +54,8 @@ export class DioramaScene {
   private seatVisuals = new Map<string, SeatVisual>();
   private actors = new Map<string, CharacterActor>();
   private animatedProps: Array<(elapsed: number) => void> = [];
+  private interactiveProps: InteractiveProp[] = [];
+  private propBounces: Array<{ obj: THREE.Object3D; baseScale: THREE.Vector3; t: number }> = [];
   private confetti: ConfettiPiece[] = [];
   private confettiGroup = new THREE.Group();
   private sparkles: SparkleBurst[] = [];
@@ -213,6 +217,8 @@ export class DioramaScene {
     this.venueGroup = built.group;
     this.seatVisuals = built.seats;
     this.animatedProps = built.animatedProps;
+    this.interactiveProps = built.interactiveProps;
+    this.propBounces = [];
     this.scene.add(this.venueGroup);
 
     // Create 3D character actors (hidden until seated or dragged!)
@@ -466,6 +472,8 @@ export class DioramaScene {
     this.actors.clear();
     this.seatVisuals.clear();
     this.animatedProps = [];
+    this.interactiveProps = [];
+    this.propBounces = [];
   }
 
   private updatePointerFromClient(clientX: number, clientY: number): void {
@@ -498,6 +506,21 @@ export class DioramaScene {
         }
         obj = obj.parent;
       }
+    }
+    return null;
+  }
+
+  private hitTestInteractiveProp(): InteractiveProp | null {
+    if (this.interactiveProps.length === 0) return null;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const meshes = this.interactiveProps.map((p) => p.mesh);
+    const hits = this.raycaster.intersectObjects(meshes, true);
+    if (hits.length === 0) return null;
+    let obj: THREE.Object3D | null = hits[0].object;
+    while (obj) {
+      const found = this.interactiveProps.find((p) => p.mesh === obj);
+      if (found) return found;
+      obj = obj.parent;
     }
     return null;
   }
@@ -550,8 +573,23 @@ export class DioramaScene {
         return;
       }
 
-      // Clicked empty backdrop -> clear selection
+      // Check clickable miniature venue easter-egg props!
       if (!hitSeatId && !hitCharId) {
+        const hitProp = this.hitTestInteractiveProp();
+        if (hitProp) {
+          const target = hitProp.bounceTarget ?? hitProp.mesh;
+          const existing = this.propBounces.find((b) => b.obj === target);
+          if (existing) {
+            existing.t = 1.0;
+          } else {
+            this.propBounces.push({ obj: target, baseScale: target.scale.clone(), t: 1.0 });
+          }
+          const worldPos = new THREE.Vector3();
+          target.getWorldPosition(worldPos);
+          this.spawnHappySparkles(worldPos.x, worldPos.y + 0.35, worldPos.z);
+          this.callbacks.onTriggerProp(hitProp.toast);
+          return;
+        }
         this.callbacks.onSelectCharacter(null);
       }
     });
@@ -614,6 +652,8 @@ export class DioramaScene {
       if (charId) {
         this.renderer.domElement.style.cursor = 'grab';
       } else if (seatId && this.selectedCharacterId) {
+        this.renderer.domElement.style.cursor = 'pointer';
+      } else if (!seatId && this.hitTestInteractiveProp()) {
         this.renderer.domElement.style.cursor = 'pointer';
       } else {
         this.renderer.domElement.style.cursor = 'default';
@@ -694,6 +734,22 @@ export class DioramaScene {
 
     for (const anim of this.animatedProps) {
       anim(this.elapsed);
+    }
+
+    // Playful squash-bounce for clicked venue easter-egg props
+    for (let i = this.propBounces.length - 1; i >= 0; i--) {
+      const b = this.propBounces[i];
+      b.t = Math.max(0, b.t - dt * 3.2);
+      const bump = Math.sin(b.t * Math.PI * 2) * b.t * 0.25;
+      b.obj.scale.set(
+        b.baseScale.x * (1 + bump),
+        b.baseScale.y * (1 + bump * 1.2),
+        b.baseScale.z * (1 + bump)
+      );
+      if (b.t <= 0) {
+        b.obj.scale.copy(b.baseScale);
+        this.propBounces.splice(i, 1);
+      }
     }
 
     // Pulse active hint ring

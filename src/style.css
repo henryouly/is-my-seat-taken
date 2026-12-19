@@ -315,6 +315,26 @@ body {
   color: var(--ink-muted);
 }
 
+.inspector-quip {
+  margin-top: 9px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-style: italic;
+  border: 1.5px solid var(--border);
+}
+
+.inspector-quip.quip-happy {
+  background: #e5f6eb;
+  color: #1f5c35;
+}
+
+.inspector-quip.quip-unhappy {
+  background: #fde9e7;
+  color: #9e2922;
+}
+
 .inspector-traits {
   display: flex;
   flex-wrap: wrap;

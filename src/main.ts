@@ -50,6 +50,10 @@ class IsMySeatTakenApp {
       onHoverCharacter: (charId) => this.hoverCharacterFromScene(charId),
       onHoverSeat: (seatId) => this.hoverSeatFromScene(seatId),
       onPokeCharacter: () => this.sound.playPoke(),
+      onTriggerProp: (toast) => {
+        this.sound.playPropToy();
+        this.hud.showToast(toast);
+      },
       onPickupSound: () => this.sound.playPickup(),
     });
 

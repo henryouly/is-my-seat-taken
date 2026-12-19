@@ -1,3 +1,4 @@
+import { getCharacterQuip } from '../game/quips';
 import {
   CharacterDef,
   HintSuggestion,
@@ -308,6 +309,10 @@ export class GameHUD {
       .join('');
 
     const seatedCount = Object.values(assignments).includes(char.id);
+    const quip = getCharacterQuip(char, charEval);
+    const quipHtml = quip
+      ? `<div class="inspector-quip ${charEval.isHappy ? 'quip-happy' : 'quip-unhappy'}">${quip}</div>`
+      : '';
 
     this.inspectorEl.innerHTML = `
       <div class="inspector-card">
@@ -321,6 +326,7 @@ export class GameHUD {
             <p class="inspector-bio">${char.bio}</p>
           </div>
         </div>
+        ${quipHtml}
         ${traitsHtml ? `<div class="inspector-traits">${traitsHtml}</div>` : ''}
         <ul class="inspector-rules">${rulesHtml}</ul>
         ${
