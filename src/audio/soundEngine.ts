@@ -89,6 +89,19 @@ export class SoundEngine {
     this.playTone(880.0, 0.24, 'sine', 0.08, 0.08); // A5
   }
 
+  public playUndo(): void {
+    this.playTone(360, 0.09, 'triangle', 0.09, 0, 260);
+  }
+
+  public playPoke(): void {
+    this.playTone(620, 0.08, 'sine', 0.08, 0, 880);
+  }
+
+  public playPropToy(): void {
+    this.playTone(493.88, 0.12, 'triangle', 0.09, 0);
+    this.playTone(659.25, 0.16, 'sine', 0.09, 0.06);
+  }
+
   public playLevelComplete(): void {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => {

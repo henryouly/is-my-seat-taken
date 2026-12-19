@@ -7,6 +7,7 @@ import {
   SeatAssignments,
 } from '../game/types';
 import { CharacterActor, createCharacterActor } from './characterMesh';
+import { getTraitParticleTexture } from './faceTextures';
 import { HIGHLIGHT_COLORS, VENUE_THEMES } from './palette';
 import { buildVenueDiorama, SeatVisual } from './venueBuilder';
 
@@ -15,7 +16,16 @@ export interface SceneCallbacks {
   onUnseatCharacter: (characterId: string) => void;
   onSelectCharacter: (characterId: string | null) => void;
   onHoverCharacter: (characterId: string | null) => void;
+  onHoverSeat: (seatId: string | null) => void;
+  onPokeCharacter: (characterId: string) => void;
   onPickupSound: () => void;
+}
+
+interface SparkleBurst {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
 }
 
 interface ConfettiPiece {
@@ -44,6 +54,7 @@ export class DioramaScene {
   private animatedProps: Array<(elapsed: number) => void> = [];
   private confetti: ConfettiPiece[] = [];
   private confettiGroup = new THREE.Group();
+  private sparkles: SparkleBurst[] = [];
 
   private currentLevel: LevelDef | null = null;
   private currentAssignments: SeatAssignments = {};
@@ -246,6 +257,8 @@ export class DioramaScene {
       if (seatId) {
         const seatVisual = this.seatVisuals.get(seatId);
         if (seatVisual) {
+          const prevHappy = actor.isHappy;
+          const wasSeated = actor.isSeated;
           const wasHiddenOrMoved =
             !actor.root.visible ||
             actor.targetPos.distanceTo(
@@ -269,6 +282,12 @@ export class DioramaScene {
           actor.setStatusBadge(actor.isHappy ? 'happy' : 'unhappy');
           if (wasHiddenOrMoved) {
             actor.triggerLandingBounce();
+            if (wasSeated) {
+              actor.triggerHopArc();
+            }
+          }
+          if (actor.isHappy && !prevHappy) {
+            this.spawnHappySparkles(seatVisual.seat.x, seatVisual.seatTopY + 0.9, seatVisual.seat.z);
           }
         }
       } else {
@@ -331,6 +350,25 @@ export class DioramaScene {
   public rotateCamera(deltaRadians: number): void {
     this.camOrbitOffset = Math.max(-0.55, Math.min(0.55, this.camOrbitOffset + deltaRadians));
     this.updateCameraTransform();
+  }
+
+  public spawnHappySparkles(x: number, y: number, z: number): void {
+    const tex = getTraitParticleTexture('sparkle');
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(0.24, 0.24, 1);
+      sprite.renderOrder = 12;
+      this.confettiGroup.add(sprite);
+      const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      this.sparkles.push({
+        sprite,
+        vel: new THREE.Vector3(Math.cos(ang) * 1.15, 1.45 + Math.random() * 0.7, Math.sin(ang) * 1.15),
+        life: 0.72,
+        maxLife: 0.72,
+      });
+    }
   }
 
   public spawnCelebrationConfetti(): void {
@@ -530,7 +568,10 @@ export class DioramaScene {
 
         const actor = this.actors.get(this.draggingCharacterId);
         const seatId = this.hitTestSeat();
-        this.hoveredSeatId = seatId;
+        if (seatId !== this.hoveredSeatId) {
+          this.hoveredSeatId = seatId;
+          this.callbacks.onHoverSeat(seatId);
+        }
 
         if (actor) {
           if (seatId && this.seatVisuals.has(seatId)) {
@@ -561,7 +602,10 @@ export class DioramaScene {
       const charId = this.hitTestSeatedCharacter() ?? (seatId ? this.currentAssignments[seatId] ?? null : null);
 
       const changed = seatId !== this.hoveredSeatId || charId !== this.hoveredCharacterId;
-      this.hoveredSeatId = seatId;
+      if (seatId !== this.hoveredSeatId) {
+        this.hoveredSeatId = seatId;
+        this.callbacks.onHoverSeat(seatId);
+      }
       if (charId !== this.hoveredCharacterId) {
         this.hoveredCharacterId = charId;
         this.callbacks.onHoverCharacter(charId);
@@ -600,8 +644,13 @@ export class DioramaScene {
         this.syncState(this.currentAssignments, this.currentEval!, charId);
         this.callbacks.onSelectCharacter(charId);
       } else if (!startedFromTray && !hasMoved) {
-        // Simple click on already-seated character -> keep seated and selected
+        // Simple click on already-seated character -> keep seated, select, and playful poke twirl!
         this.syncState(this.currentAssignments, this.currentEval!, charId);
+        const actor = this.actors.get(charId);
+        if (actor?.isSeated) {
+          actor.triggerPoke();
+          this.callbacks.onPokeCharacter(charId);
+        }
         this.callbacks.onSelectCharacter(charId);
       } else {
         // Dragged off the venue -> return character to waiting tray
@@ -653,6 +702,23 @@ export class DioramaScene {
       if (sv) {
         const s = 1 + Math.sin(this.elapsed * 6) * 0.09;
         sv.ring.scale.set(s, s, 1);
+      }
+    }
+
+    // Update mini happy sparkle bursts
+    for (let i = this.sparkles.length - 1; i >= 0; i--) {
+      const s = this.sparkles[i];
+      s.life -= dt;
+      s.vel.y -= 2.8 * dt;
+      s.sprite.position.addScaledVector(s.vel, dt);
+      const ratio = Math.max(0, s.life / s.maxLife);
+      const sc = 0.28 * Math.sin(ratio * Math.PI);
+      s.sprite.scale.set(sc, sc, 1);
+      (s.sprite.material as THREE.SpriteMaterial).opacity = ratio;
+      if (s.life <= 0) {
+        this.confettiGroup.remove(s.sprite);
+        (s.sprite.material as THREE.Material).dispose();
+        this.sparkles.splice(i, 1);
       }
     }
 

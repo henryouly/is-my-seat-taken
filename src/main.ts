@@ -1,5 +1,6 @@
 import './style.css';
 import { SoundEngine } from './audio/soundEngine';
+import { MoveHistory } from './game/history';
 import { LEVELS } from './game/levels';
 import { evaluateLevelState, getCharacterSeatId } from './game/rules';
 import { getSmartHint } from './game/solver';
@@ -25,6 +26,7 @@ class IsMySeatTakenApp {
 
   private currentLevelIndex = 0;
   private assignments: SeatAssignments = {};
+  private history = new MoveHistory();
   private selectedCharacterId: string | null = null;
   private hoveredCharacterId: string | null = null;
   private activeHint: HintSuggestion | null = null;
@@ -46,6 +48,8 @@ class IsMySeatTakenApp {
       onUnseatCharacter: (charId) => this.unseatCharacter(charId),
       onSelectCharacter: (charId) => this.selectCharacter(charId),
       onHoverCharacter: (charId) => this.hoverCharacterFromScene(charId),
+      onHoverSeat: (seatId) => this.hoverSeatFromScene(seatId),
+      onPokeCharacter: () => this.sound.playPoke(),
       onPickupSound: () => this.sound.playPickup(),
     });
 
@@ -65,6 +69,7 @@ class IsMySeatTakenApp {
       },
       onUnseatCharacter: (charId) => this.unseatCharacter(charId),
       onRequestHint: () => this.requestHint(),
+      onUndoMove: () => this.undoLastMove(),
       onResetLevel: () => this.resetCurrentLevel(),
       onToggleMute: () => this.toggleMute(),
       onRotateCamera: (delta) => this.scene.rotateCamera(delta),
@@ -88,6 +93,7 @@ class IsMySeatTakenApp {
   private loadLevelByIndex(index: number): void {
     this.currentLevelIndex = index;
     this.assignments = {};
+    this.history.clear();
     this.selectedCharacterId = null;
     this.hoveredCharacterId = null;
     this.activeHint = null;
@@ -117,6 +123,7 @@ class IsMySeatTakenApp {
     }
 
     const prevEval = evaluateLevelState(level, this.assignments);
+    this.history.push(this.assignments);
 
     // Clear source seat if moving from another seat
     if (prevSeatId) {
@@ -179,6 +186,7 @@ class IsMySeatTakenApp {
       this.scene.syncState(this.assignments, evalState, this.selectedCharacterId);
       return;
     }
+    this.history.push(this.assignments);
     delete this.assignments[seatId];
     this.moves += 1;
     this.activeHint = null;
@@ -202,6 +210,28 @@ class IsMySeatTakenApp {
     this.refreshInspectorOnly();
   }
 
+  private hoverSeatFromScene(seatId: string | null): void {
+    const seat = seatId
+      ? this.currentLevel.seats.find((s) => s.id === seatId) ?? null
+      : null;
+    this.hud.renderSeatTooltip(seat);
+  }
+
+  private undoLastMove(): void {
+    const prev = this.history.undo();
+    if (!prev) return;
+    this.assignments = prev;
+    this.moves = Math.max(0, this.moves - 1);
+    this.activeHint = null;
+    this.levelCompletedThisRun = false;
+    this.scene.setHint(null);
+    this.sound.playUndo();
+
+    const evalState = evaluateLevelState(this.currentLevel, this.assignments);
+    this.scene.syncState(this.assignments, evalState, this.selectedCharacterId);
+    this.refreshAllUI(evalState);
+  }
+
   private requestHint(): void {
     const hint = getSmartHint(this.currentLevel, this.assignments);
     if (!hint) {
@@ -221,6 +251,7 @@ class IsMySeatTakenApp {
 
   private resetCurrentLevel(): void {
     this.assignments = {};
+    this.history.clear();
     this.selectedCharacterId = null;
     this.activeHint = null;
     this.moves = 0;
@@ -244,6 +275,7 @@ class IsMySeatTakenApp {
 
   private refreshAllUI(evalState = evaluateLevelState(this.currentLevel, this.assignments)): void {
     this.hud.renderLevelHeader(this.currentLevel, evalState, this.moves);
+    this.hud.setUndoEnabled(this.history.canUndo());
     this.hud.renderWaitingTray(
       this.currentLevel,
       evalState,
@@ -275,6 +307,8 @@ class IsMySeatTakenApp {
         this.selectCharacter(null);
       } else if (e.key === 'r' || e.key === 'R') {
         this.resetCurrentLevel();
+      } else if (e.key === 'z' || e.key === 'Z') {
+        this.undoLastMove();
       } else if (e.key === 'h' || e.key === 'H') {
         this.requestHint();
       } else if (e.key === 'm' || e.key === 'M') {

@@ -219,6 +219,13 @@ body {
   box-shadow: 0 1px 0 var(--border);
 }
 
+.hud-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 2px 0 var(--border);
+}
+
 /* Left Floating Character Inspector Card */
 .inspector-dock {
   position: absolute;
@@ -444,6 +451,45 @@ body {
 .hint-toast.visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* Floating Hovered Seat Tag Tooltip */
+.seat-tooltip {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 13px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--border);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 24;
+}
+
+.seat-tooltip.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.seat-tip-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ede4d4;
+  border: 1px solid #c9bba6;
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: var(--ink-muted);
 }
 
 /* Bottom Waiting Tray Dock */

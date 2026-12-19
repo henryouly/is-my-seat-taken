@@ -5,6 +5,8 @@ import {
   LevelEvalState,
   SaveData,
   SeatAssignments,
+  SeatDef,
+  SEAT_TAG_META,
   TRAIT_META,
 } from '../game/types';
 import { ICONS, renderCharacterAvatarSvg } from './icons';
@@ -16,6 +18,7 @@ export interface HudCallbacks {
   onHoverCharacter: (charId: string | null) => void;
   onUnseatCharacter: (charId: string) => void;
   onRequestHint: () => void;
+  onUndoMove: () => void;
   onResetLevel: () => void;
   onToggleMute: () => void;
   onRotateCamera: (delta: number) => void;
@@ -29,11 +32,13 @@ export class GameHUD {
   private levelSubEl: HTMLElement;
   private happyMeterEl: HTMLElement;
   private movesEl: HTMLElement;
+  private undoBtn: HTMLButtonElement;
   private muteBtn: HTMLButtonElement;
   private inspectorEl: HTMLElement;
   private trayEl: HTMLElement;
   private trayCountEl: HTMLElement;
   private toastEl: HTMLElement;
+  private seatTooltipEl: HTMLElement;
   private levelModalEl: HTMLElement;
   private levelGridEl: HTMLElement;
   private winModalEl: HTMLElement;
@@ -50,11 +55,13 @@ export class GameHUD {
     this.levelSubEl = document.getElementById('hud-level-subtitle')!;
     this.happyMeterEl = document.getElementById('hud-happy-meter')!;
     this.movesEl = document.getElementById('hud-moves')!;
+    this.undoBtn = document.getElementById('btn-undo') as HTMLButtonElement;
     this.muteBtn = document.getElementById('btn-mute') as HTMLButtonElement;
     this.inspectorEl = document.getElementById('character-inspector')!;
     this.trayEl = document.getElementById('waiting-tray-list')!;
     this.trayCountEl = document.getElementById('waiting-tray-count')!;
     this.toastEl = document.getElementById('hint-toast')!;
+    this.seatTooltipEl = document.getElementById('seat-tooltip')!;
     this.levelModalEl = document.getElementById('level-modal')!;
     this.levelGridEl = document.getElementById('level-grid')!;
     this.winModalEl = document.getElementById('win-modal')!;
@@ -69,6 +76,7 @@ export class GameHUD {
   private injectStaticIcons(): void {
     document.getElementById('icon-map')!.innerHTML = ICONS.map;
     document.getElementById('icon-hint')!.innerHTML = ICONS.hint;
+    document.getElementById('icon-undo')!.innerHTML = ICONS.undo;
     document.getElementById('icon-reset')!.innerHTML = ICONS.reset;
     document.getElementById('icon-rot-l')!.innerHTML = ICONS.rotateLeft;
     document.getElementById('icon-rot-r')!.innerHTML = ICONS.rotateRight;
@@ -90,6 +98,9 @@ export class GameHUD {
 
     document.getElementById('btn-hint')!.addEventListener('click', () => {
       this.callbacks.onRequestHint();
+    });
+    this.undoBtn.addEventListener('click', () => {
+      this.callbacks.onUndoMove();
     });
     document.getElementById('btn-reset')!.addEventListener('click', () => {
       this.callbacks.onResetLevel();
@@ -115,6 +126,22 @@ export class GameHUD {
       this.hideWinModal();
       this.callbacks.onResetLevel();
     });
+  }
+
+  public setUndoEnabled(enabled: boolean): void {
+    this.undoBtn.disabled = !enabled;
+  }
+
+  public renderSeatTooltip(seat: SeatDef | null): void {
+    if (!seat) {
+      this.seatTooltipEl.classList.remove('visible');
+      return;
+    }
+    const tagsHtml = seat.tags
+      .map((t) => `<span class="seat-tip-tag">${SEAT_TAG_META[t].shortLabel}</span>`)
+      .join('');
+    this.seatTooltipEl.innerHTML = `<span>${seat.label}</span>${tagsHtml}`;
+    this.seatTooltipEl.classList.add('visible');
   }
 
   public setMuted(muted: boolean): void {

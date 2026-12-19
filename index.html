@@ -34,6 +34,10 @@
             <span id="icon-hint"></span>
             <span>Hint</span>
           </button>
+          <button type="button" class="hud-btn" id="btn-undo" title="Undo Move (Z)" disabled>
+            <span id="icon-undo"></span>
+            <span>Undo</span>
+          </button>
           <button type="button" class="hud-btn" id="btn-reset" title="Reset Level (R)">
             <span id="icon-reset"></span>
             <span>Reset</span>
@@ -44,6 +48,9 @@
 
       <!-- Hint Toast -->
       <div class="hint-toast" id="hint-toast" role="status" aria-live="polite"></div>
+
+      <!-- Hovered Seat Tag Pill -->
+      <div class="seat-tooltip" id="seat-tooltip" aria-live="polite"></div>
 
       <!-- Left Contextual Preference Inspector -->
       <aside class="inspector-dock" id="character-inspector" aria-live="polite"></aside>

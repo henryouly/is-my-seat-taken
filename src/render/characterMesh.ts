@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { CharacterDef, CharacterShape } from '../game/types';
-import { FaceMood, getFaceTexture, getStatusBadgeTexture } from './faceTextures';
+import {
+  FaceMood,
+  getFaceTexture,
+  getStatusBadgeTexture,
+  getTraitParticleTexture,
+} from './faceTextures';
 
 export interface CharacterActor {
   id: string;
@@ -12,17 +17,22 @@ export interface CharacterActor {
   faceMat: THREE.MeshBasicMaterial;
   badgeSprite: THREE.Sprite;
   scentPuffs: THREE.Mesh[];
+  traitSprites: THREE.Sprite[];
   mood: FaceMood;
   targetPos: THREE.Vector3;
   targetRotY: number;
   bouncePhase: number;
   squash: number;
+  hopProgress: number;
+  pokeSpin: number;
   isDragging: boolean;
   isSeated: boolean;
   isHappy: boolean;
   setMood: (mood: FaceMood) => void;
   setStatusBadge: (status: 'happy' | 'unhappy' | null) => void;
   triggerLandingBounce: () => void;
+  triggerHopArc: () => void;
+  triggerPoke: () => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -158,6 +168,7 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
 
   // 4. Visual Trait Accessories (instantly readable on the 3D board!)
   const scentPuffs: THREE.Mesh[] = [];
+  const traitSprites: THREE.Sprite[] = [];
   const headTopY = def.shape === 'capsule' ? 1.04 : 0.96;
 
   if (def.traits.includes('tall_hat')) {
@@ -230,6 +241,24 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
     visualGroup.add(scarf);
   }
 
+  // Expressive floating trait micro-particles (music notes, Zzz, chat pips)
+  const addTraitSprites = (kind: 'note' | 'zzz' | 'chat', count: number) => {
+    const tex = getTraitParticleTexture(kind);
+    for (let i = 0; i < count; i++) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })
+      );
+      sp.userData = { kind, phase: i * 1.45 + Math.random() * 0.6, side: i % 2 === 0 ? -1 : 1 };
+      sp.scale.set(0.24, 0.24, 1);
+      sp.renderOrder = 8;
+      root.add(sp);
+      traitSprites.push(sp);
+    }
+  };
+  if (def.traits.includes('noisy')) addTraitSprites('note', 2);
+  if (def.traits.includes('sleepy')) addTraitSprites('zzz', 2);
+  if (def.traits.includes('chatty')) addTraitSprites('chat', 1);
+
   // 5. Floating status bubble sprite (happy checkmark / unhappy exclamation)
   const badgeMat = new THREE.SpriteMaterial({
     map: getStatusBadgeTexture('happy'),
@@ -254,11 +283,14 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
     faceMat,
     badgeSprite,
     scentPuffs,
+    traitSprites,
     mood: 'neutral',
     targetPos: new THREE.Vector3(),
     targetRotY: Math.PI,
     bouncePhase: Math.random() * Math.PI * 2,
     squash: 0,
+    hopProgress: 0,
+    pokeSpin: 0,
     isDragging: false,
     isSeated: false,
     isHappy: false,
@@ -280,17 +312,37 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
     triggerLandingBounce() {
       this.squash = 1.0;
     },
+    triggerHopArc() {
+      this.hopProgress = 1.0;
+    },
+    triggerPoke() {
+      this.pokeSpin = 1.0;
+      this.squash = 0.9;
+    },
     update(dt: number, elapsed: number) {
       // Smooth spring position interpolation
       const lerpSpeed = this.isDragging ? 22 : 12;
       const alpha = 1 - Math.exp(-lerpSpeed * dt);
       this.root.position.lerp(this.targetPos, alpha);
 
-      // Smooth Y rotation interpolation (shortest angle)
+      // Smooth Y rotation interpolation (shortest angle) + joyful poke twirl
       let diff = this.targetRotY - this.visualGroup.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.visualGroup.rotation.y += diff * Math.min(1, dt * 12);
+
+      if (this.pokeSpin > 0.001) {
+        const prev = this.pokeSpin;
+        this.pokeSpin = Math.max(0, this.pokeSpin - dt * 2.8);
+        this.visualGroup.rotation.y += (prev - this.pokeSpin) * Math.PI * 2;
+      }
+
+      // Parabolic vertical hop arc when swapping or moving seats
+      let hopArcY = 0;
+      if (this.hopProgress > 0.001) {
+        this.hopProgress = Math.max(0, this.hopProgress - dt * 3.1);
+        hopArcY = Math.sin(this.hopProgress * Math.PI) * 0.68;
+      }
 
       // Decay landing squash-and-stretch
       if (this.squash > 0.001) {
@@ -310,9 +362,9 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
         this.rightFoot.rotation.x *= 0.85;
 
         if (this.isSeated && this.isHappy) {
-          // Joyful rhythmic cozy bounce
+          // Joyful rhythmic cozy bounce + hop arc
           const hop = Math.abs(Math.sin(elapsed * 4.2 + this.bouncePhase)) * 0.07;
-          this.visualGroup.position.y = hop;
+          this.visualGroup.position.y = hop + hopArcY;
           this.visualGroup.rotation.z = Math.sin(elapsed * 4.2 + this.bouncePhase) * 0.045;
           this.visualGroup.scale.set(
             1 + squashWave * 0.8,
@@ -320,16 +372,16 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
             1 + squashWave * 0.8
           );
         } else if (this.isSeated && !this.isHappy) {
-          // Periodic little grumpy head-shake
+          // Periodic little grumpy head-shake + hop arc
           const shakeCycle = Math.sin(elapsed * 2.2 + this.bouncePhase);
           const shake = shakeCycle > 0.65 ? Math.sin(elapsed * 28) * 0.09 : 0;
-          this.visualGroup.position.y = 0;
+          this.visualGroup.position.y = hopArcY;
           this.visualGroup.rotation.z = shake;
           this.visualGroup.scale.set(1 + squashWave, 1 - squashWave, 1 + squashWave);
         } else {
           // Gentle idle breathing
           const breath = Math.sin(elapsed * 2.8 + this.bouncePhase) * 0.025;
-          this.visualGroup.position.y = 0;
+          this.visualGroup.position.y = hopArcY;
           this.visualGroup.rotation.z = 0;
           this.visualGroup.scale.set(
             1 - breath * 0.5 + squashWave,
@@ -342,7 +394,8 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
       // Animate floating status badge bob
       if (this.badgeSprite.visible) {
         const baseBadgeY = this.def.traits.includes('tall_hat') ? 1.88 : 1.38;
-        this.badgeSprite.position.y = baseBadgeY + Math.sin(elapsed * 5 + this.bouncePhase) * 0.06;
+        this.badgeSprite.position.y =
+          baseBadgeY + hopArcY + Math.sin(elapsed * 5 + this.bouncePhase) * 0.06;
       }
 
       // Animate rising scent puffs for perfume / garlic characters
@@ -352,6 +405,33 @@ export function createCharacterActor(def: CharacterDef): CharacterActor {
         puff.position.x = Math.sin(p * Math.PI * 3 + (puff.userData.phase as number)) * 0.16;
         const scale = Math.sin(p * Math.PI) * 1.1;
         puff.scale.setScalar(Math.max(0.01, scale));
+      }
+
+      // Animate trait micro-particles (music notes, Zzz, chat pips) when seated
+      for (const sp of this.traitSprites) {
+        sp.visible = this.isSeated && !this.isDragging;
+        if (!sp.visible) continue;
+        const kind = sp.userData.kind as string;
+        const phase = sp.userData.phase as number;
+        const side = sp.userData.side as number;
+        if (kind === 'chat') {
+          const pulse = 0.5 + Math.sin(elapsed * 2.6 + phase) * 0.5;
+          sp.position.set(-0.36, 1.24 + Math.sin(elapsed * 4 + phase) * 0.05, 0.05);
+          const sc = 0.18 + pulse * 0.08;
+          sp.scale.set(sc, sc, 1);
+          (sp.material as THREE.SpriteMaterial).opacity = 0.45 + pulse * 0.5;
+        } else {
+          const speed = kind === 'note' ? 0.65 : 0.42;
+          const p = ((elapsed * speed + phase) % 2.2) / 2.2;
+          sp.position.set(
+            side * (0.28 + p * 0.24) + Math.sin(p * Math.PI * 2) * 0.08,
+            1.02 + p * 0.78,
+            0.05
+          );
+          const sc = Math.sin(p * Math.PI) * (kind === 'note' ? 0.26 : 0.22);
+          sp.scale.set(Math.max(0.01, sc), Math.max(0.01, sc), 1);
+          (sp.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI) * 0.92;
+        }
       }
     },
   };

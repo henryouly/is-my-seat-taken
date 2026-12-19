@@ -4,6 +4,84 @@ export type FaceMood = 'neutral' | 'happy' | 'unhappy' | 'picked';
 
 const faceTextureCache = new Map<FaceMood, THREE.CanvasTexture>();
 const badgeTextureCache = new Map<string, THREE.CanvasTexture>();
+const particleTextureCache = new Map<string, THREE.CanvasTexture>();
+
+export type TraitParticleKind = 'note' | 'zzz' | 'chat' | 'sparkle';
+
+export function getTraitParticleTexture(kind: TraitParticleKind): THREE.CanvasTexture {
+  const cached = particleTextureCache.get(kind);
+  if (cached) return cached;
+
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'note') {
+    ctx.fillStyle = '#E07A5F';
+    ctx.strokeStyle = '#2B241E';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(48, 86, 17, 13, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(62, 82);
+    ctx.lineTo(62, 30);
+    ctx.lineTo(94, 42);
+    ctx.lineTo(94, 58);
+    ctx.lineTo(62, 46);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'zzz') {
+    ctx.fillStyle = '#6B9AC4';
+    ctx.strokeStyle = '#2B241E';
+    ctx.lineWidth = 7;
+    ctx.font = '900 72px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeText('Z', 64, 68);
+    ctx.fillText('Z', 64, 68);
+  } else if (kind === 'chat') {
+    ctx.fillStyle = '#FFFDF8';
+    ctx.strokeStyle = '#2B241E';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.roundRect(22, 30, 84, 54, 20);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E9B44C';
+    for (const cx of [44, 64, 84]) {
+      ctx.beginPath();
+      ctx.arc(cx, 57, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Golden 4-point sparkle
+    ctx.fillStyle = '#F7C948';
+    ctx.strokeStyle = '#B87C14';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(64, 14);
+    ctx.quadraticCurveTo(68, 56, 114, 64);
+    ctx.quadraticCurveTo(68, 72, 64, 114);
+    ctx.quadraticCurveTo(60, 72, 14, 64);
+    ctx.quadraticCurveTo(60, 56, 64, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  particleTextureCache.set(kind, tex);
+  return tex;
+}
 
 export function getFaceTexture(mood: FaceMood): THREE.CanvasTexture {
   const cached = faceTextureCache.get(mood);
