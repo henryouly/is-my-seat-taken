@@ -1,0 +1,27 @@
+{
+  "name": "is-my-seat-taken-25d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cozy 2.5D isometric seating logic puzzle game built with TypeScript and Three.js, available fully offline.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:offline": "tsc --noEmit && vite build --config vite.config.offline.ts",
+    "build:all": "npm run build && npm run build:offline",
+    "deploy": "npm run build && wrangler deploy",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vite-plugin-singlefile": "^2.2.0",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Is My Seat Taken? — 2.5D Cozy Seating Puzzle",
+  "short_name": "My Seat Taken?",
+  "description": "Cozy 2.5D isometric seating logic puzzle game built with TypeScript and Three.js, playable 100% offline.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6EFE2",
+  "theme_color": "#F6EFE2",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

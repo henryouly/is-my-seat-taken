@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#F6EFE2" />
+    <title>Is My Seat Taken? — 2.5D Cozy Seating Puzzle</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 2.5D Isometric Three.js Diorama -->
+      <div id="canvas-container" aria-label="2.5D seating puzzle diorama"></div>
+
+      <!-- Top Storybook HUD -->
+      <header class="hud-top">
+        <button type="button" class="hud-brand-pill" id="btn-levels" title="Choose Venue">
+          <span class="brand-icon" id="icon-map"></span>
+          <span>
+            <div class="level-heading" id="hud-level-title">1. Route 42 Morning Bus</div>
+            <div class="level-subtitle" id="hud-level-subtitle">Loading venue...</div>
+          </span>
+        </button>
+
+        <div class="hud-controls-cluster">
+          <div class="stat-pill happy-pill" id="hud-happy-meter">0 / 5 Happy</div>
+          <div class="stat-pill" id="hud-moves">Moves: 0</div>
+          <div class="offline-badge" title="Works 100% offline with zero network dependencies">
+            <span id="icon-offline"></span>
+            <span>Offline Ready</span>
+          </div>
+          <button type="button" class="hud-btn btn-hint" id="btn-hint" title="Smart Hint (H)">
+            <span id="icon-hint"></span>
+            <span>Hint</span>
+          </button>
+          <button type="button" class="hud-btn" id="btn-reset" title="Reset Level (R)">
+            <span id="icon-reset"></span>
+            <span>Reset</span>
+          </button>
+          <button type="button" class="hud-btn icon-only" id="btn-mute" title="Toggle Sound (M)"></button>
+        </div>
+      </header>
+
+      <!-- Hint Toast -->
+      <div class="hint-toast" id="hint-toast" role="status" aria-live="polite"></div>
+
+      <!-- Left Contextual Preference Inspector -->
+      <aside class="inspector-dock" id="character-inspector" aria-live="polite"></aside>
+
+      <!-- Subtle Camera Angle Controls -->
+      <div class="camera-controls">
+        <button type="button" class="hud-btn icon-only" id="btn-rot-left" title="Tilt View Left (←)">
+          <span id="icon-rot-l"></span>
+        </button>
+        <button type="button" class="hud-btn icon-only" id="btn-rot-right" title="Tilt View Right (→)">
+          <span id="icon-rot-r"></span>
+        </button>
+        <button type="button" class="hud-btn icon-only" id="btn-cam-reset" title="Reset Camera View">
+          1:1
+        </button>
+      </div>
+
+      <!-- Bottom Waiting Queue Dock -->
+      <section class="tray-dock" aria-label="Passengers">
+        <div class="tray-caption" id="waiting-tray-count">Loading passengers...</div>
+        <div class="tray-list" id="waiting-tray-list"></div>
+      </section>
+
+      <!-- Level Select Modal -->
+      <div class="modal-backdrop" id="level-modal" role="dialog" aria-modal="true" aria-label="Select Venue">
+        <div class="modal-sheet">
+          <div class="modal-header">
+            <h2>Is My Seat Taken? — Venues</h2>
+            <button type="button" class="hud-btn" id="btn-close-levels">Close</button>
+          </div>
+          <div class="level-grid" id="level-grid"></div>
+        </div>
+      </div>
+
+      <!-- Level Complete Celebration Modal -->
+      <div class="modal-backdrop" id="win-modal" role="dialog" aria-modal="true" aria-label="Venue Complete">
+        <div class="modal-sheet win-sheet">
+          <div class="win-badge">Everyone’s Happy!</div>
+          <h2>Perfect Seating!</h2>
+          <div class="win-stars" id="win-stars"></div>
+          <p class="win-summary" id="win-summary"></p>
+          <div class="win-actions">
+            <button type="button" class="hud-btn" id="btn-replay-level">Replay</button>
+            <button type="button" class="btn-primary" id="btn-next-level">Next Venue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
