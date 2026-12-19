@@ -2,7 +2,7 @@
 
 A cozy 2.5D isometric seating logic puzzle game built with **TypeScript** and **Three.js**, designed to run **100% offline** with zero external network dependencies.
 
-**Play Live:** https://is-my-seat-taken-25d.henryouly.workers.dev
+**Play Live:** https://is-my-seat-taken.henryouly.workers.dev
 
 ## Features
 - **16 Handcrafted 2.5D Isometric Dioramas**:
