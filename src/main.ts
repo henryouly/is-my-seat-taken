@@ -2,6 +2,7 @@ import './style.css';
 import { SoundEngine } from './audio/soundEngine';
 import { MoveHistory } from './game/history';
 import { LEVELS } from './game/levels';
+import { getHighestUnlockedLevelIndex, isLevelUnlocked } from './game/progression';
 import { evaluateLevelState, getCharacterSeatId } from './game/rules';
 import { getSmartHint } from './game/solver';
 import {
@@ -39,7 +40,11 @@ class IsMySeatTakenApp {
 
     if (this.saveData.lastLevelId) {
       const idx = LEVELS.findIndex((l) => l.id === this.saveData.lastLevelId);
-      if (idx >= 0) this.currentLevelIndex = idx;
+      if (idx >= 0 && isLevelUnlocked(LEVELS, idx, this.saveData)) {
+        this.currentLevelIndex = idx;
+      } else {
+        this.currentLevelIndex = getHighestUnlockedLevelIndex(LEVELS, this.saveData);
+      }
     }
 
     const canvasHost = document.getElementById('canvas-container')!;
@@ -60,7 +65,12 @@ class IsMySeatTakenApp {
     this.hud = new GameHUD({
       onSelectLevel: (levelId) => {
         const idx = LEVELS.findIndex((l) => l.id === levelId);
-        if (idx >= 0) this.loadLevelByIndex(idx);
+        if (idx >= 0 && isLevelUnlocked(LEVELS, idx, this.saveData)) {
+          this.loadLevelByIndex(idx);
+        } else if (idx > 0) {
+          const prev = LEVELS[idx - 1];
+          this.hud.showToast(`Solve ${prev.index}. ${prev.title} first to unlock!`);
+        }
       },
       onStartDragCharacter: (charId, x, y) => {
         this.scene.startDragFromTray(charId, x, y);

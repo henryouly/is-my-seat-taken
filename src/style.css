@@ -735,6 +735,38 @@ body {
   background: #eaf7ee;
 }
 
+.level-select-card.locked {
+  background: #efe7da;
+  border-style: dashed;
+  border-color: #a89986;
+  box-shadow: none;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.level-select-card.locked:hover {
+  transform: none;
+}
+
+.lock-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--ink-muted);
+}
+
+.lock-badge svg {
+  width: 16px;
+  height: 16px;
+}
+
+.level-locked-hint {
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
 .level-card-top {
   display: flex;
   align-items: center;

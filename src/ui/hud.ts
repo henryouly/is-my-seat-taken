@@ -1,3 +1,4 @@
+import { isLevelUnlocked } from '../game/progression';
 import { getCharacterQuip } from '../game/quips';
 import {
   CharacterDef,
@@ -352,45 +353,63 @@ export class GameHUD {
   ): void {
     this.levelGridEl.innerHTML = '';
 
-    for (const lvl of levels) {
+    levels.forEach((lvl, idx) => {
       const progress = saveData.levels[lvl.id];
+      const unlocked = isLevelUnlocked(levels, idx, saveData);
       const stars = progress?.stars ?? 0;
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'level-select-card';
       if (lvl.id === currentLevelId) card.classList.add('active');
       if (progress?.completed) card.classList.add('completed');
+      if (!unlocked) {
+        card.classList.add('locked');
+        card.setAttribute('aria-disabled', 'true');
+      }
 
-      const starsHtml = [1, 2, 3]
-        .map(
-          (n) =>
-            `<span class="star-icon ${n <= stars ? 'filled' : ''}">${ICONS.star}</span>`
-        )
-        .join('');
+      const rightBadgeHtml = unlocked
+        ? `<div class="level-stars">${[1, 2, 3]
+            .map(
+              (n) =>
+                `<span class="star-icon ${n <= stars ? 'filled' : ''}">${ICONS.star}</span>`
+            )
+            .join('')}</div>`
+        : `<span class="lock-badge" title="Locked">${ICONS.lock}</span>`;
 
-      card.innerHTML = `
-        <div class="level-card-top">
-          <span class="level-num">Level ${lvl.index}</span>
-          <div class="level-stars">${starsHtml}</div>
-        </div>
-        <div class="level-card-title">${lvl.title}</div>
-        <div class="level-card-meta">
+      const metaHtml = unlocked
+        ? `
           <span>${lvl.characters.length} guests · ${lvl.seats.length} seats</span>
           ${
             progress?.bestMoves != null
               ? `<span class="level-best">Best: ${progress.bestMoves} moves</span>`
               : `<span class="level-par">Par: ${lvl.parMoves}</span>`
           }
+        `
+        : `<span class="level-locked-hint">Solve Level ${lvl.index - 1} to unlock</span>`;
+
+      card.innerHTML = `
+        <div class="level-card-top">
+          <span class="level-num">Level ${lvl.index}</span>
+          ${rightBadgeHtml}
+        </div>
+        <div class="level-card-title">${lvl.title}</div>
+        <div class="level-card-meta">
+          ${metaHtml}
         </div>
       `;
 
       card.addEventListener('click', () => {
+        if (!unlocked) {
+          const prevLevel = levels[idx - 1];
+          this.showToast(`Solve ${prevLevel.index}. ${prevLevel.title} first to unlock!`);
+          return;
+        }
         this.levelModalEl.classList.remove('open');
         this.callbacks.onSelectLevel(lvl.id);
       });
 
       this.levelGridEl.appendChild(card);
-    }
+    });
   }
 
   public showToast(message: string): void {
