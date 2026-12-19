@@ -4,6 +4,7 @@ import { createCheckerTexture, createWoodPlankTexture } from './faceTextures';
 import { VenueTheme } from './palette';
 import {
   addDriftingParticles,
+  addPopcornBucket,
   addSteamWisps,
   InteractiveProp,
 } from './venueDecor';
@@ -618,7 +619,7 @@ export function buildExtraVenueStage(
       addPottedPlant(3.2, 2.55, 0xf7d070);
       addPottedPlant(-3.2, -2.2, 0xffffff);
 
-      // 3 wicker round tea tables with porcelain teapots
+      // 3 wicker round tea tables with steaming porcelain teapots & macaron pastry stands!
       const addTeaTable = (tx: number, tz: number) => {
         const top = new THREE.Mesh(
           new THREE.CylinderGeometry(0.62, 0.56, 0.56, 20),
@@ -629,15 +630,67 @@ export function buildExtraVenueStage(
         top.receiveShadow = true;
         group.add(top);
         const teapot = new THREE.Mesh(
-          new THREE.SphereGeometry(0.12, 12, 12),
+          new THREE.SphereGeometry(0.11, 12, 12),
           new THREE.MeshStandardMaterial({ color: 0xfffdf8, roughness: 0.25 })
         );
-        teapot.position.set(tx, 0.67, tz);
+        teapot.position.set(tx - 0.14, 0.67, tz);
         group.add(teapot);
+        addSteamWisps(group, tx - 0.14, 0.78, tz, animatedProps);
+        // Tiny macaron pastry tier
+        const tier = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.14, 0.04, 12),
+          new THREE.MeshStandardMaterial({ color: 0xf5e5d5, roughness: 0.4 })
+        );
+        tier.position.set(tx + 0.16, 0.64, tz + 0.05);
+        const mac = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf4a0b8, roughness: 0.5 })
+        );
+        mac.position.set(tx + 0.16, 0.7, tz + 0.05);
+        group.add(tier, mac);
       };
       addTeaTable(-2.05, -0.8);
       addTeaTable(2.05, -0.8);
       addTeaTable(0.0, 1.35);
+
+      // Brass watering can (clickable!) + 2 fluttering pastel butterflies!
+      const can = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.16, 0.28, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd9aa4c, roughness: 0.32, metalness: 0.35 })
+      );
+      can.position.set(-2.6, 0.18, 2.5);
+      group.add(can);
+      interactiveProps.push({
+        id: 'greenhouse-can',
+        label: 'Brass Watering Can',
+        toast: 'Sprinkle! The orchids perk up in the sunbeams!',
+        mesh: can,
+        bounceTarget: can,
+      });
+
+      const butterflies: Array<{ group: THREE.Group; lWing: THREE.Mesh; rWing: THREE.Mesh; phase: number; r: number }> = [];
+      const bColors = [0xf7c56b, 0xf296b4];
+      for (let i = 0; i < 2; i++) {
+        const bg = new THREE.Group();
+        const wMat = new THREE.MeshBasicMaterial({ color: bColors[i], side: THREE.DoubleSide });
+        const lWing = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.11), wMat);
+        lWing.position.x = -0.07;
+        const rWing = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.11), wMat);
+        rWing.position.x = 0.07;
+        bg.add(lWing, rWing);
+        group.add(bg);
+        butterflies.push({ group: bg, lWing, rWing, phase: i * 3.1, r: 1.55 + i * 0.5 });
+      }
+      animatedProps.push((t) => {
+        for (const b of butterflies) {
+          const ang = t * 0.55 + b.phase;
+          b.group.position.set(Math.cos(ang) * b.r, 1.45 + Math.sin(t * 2.1 + b.phase) * 0.22, Math.sin(ang) * b.r * 0.8 + 0.2);
+          b.group.rotation.y = -ang;
+          const flap = Math.sin(t * 15 + b.phase) * 0.85;
+          b.lWing.rotation.y = flap;
+          b.rWing.rotation.y = -flap;
+        }
+      });
       return true;
     }
 
@@ -664,6 +717,67 @@ export function buildExtraVenueStage(
       const stageGlow = new THREE.PointLight(0xffd78a, 1.8, 9);
       stageGlow.position.set(0, 1.2, -2.85);
       group.add(stageGlow);
+
+      // Brass opera glasses resting on front balustrade (clickable!) + crystal royal chandelier!
+      const glasses = new THREE.Group();
+      const tubeMat = new THREE.MeshStandardMaterial({ color: 0xebc160, roughness: 0.28, metalness: 0.45 });
+      const tL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.16, 10), tubeMat);
+      tL.rotation.x = Math.PI / 2;
+      tL.position.x = -0.06;
+      const tR = tL.clone();
+      tR.position.x = 0.06;
+      glasses.add(tL, tR);
+      glasses.position.set(-1.35, 0.52, -2.55);
+      group.add(glasses);
+      interactiveProps.push({
+        id: 'opera-glasses',
+        label: 'Opera Glasses',
+        toast: 'Bravo! Encore! Crystal-clear view of the grand stage!',
+        mesh: glasses,
+        bounceTarget: glasses,
+      });
+
+      // Twinkling miniature golden chandelier near rear-left royal box
+      const chand = new THREE.Group();
+      chand.position.set(-2.15, 2.35, 2.15);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 20), tubeMat);
+      ring.rotation.x = Math.PI / 2;
+      chand.add(ring);
+      const crystalMats: THREE.MeshStandardMaterial[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const cm = new THREE.MeshStandardMaterial({
+          color: 0xfff5cf,
+          emissive: 0xffd570,
+          emissiveIntensity: 0.85,
+        });
+        const bead = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), cm);
+        bead.position.set(Math.cos(a) * 0.36, -0.08, Math.sin(a) * 0.36);
+        chand.add(bead);
+        crystalMats.push(cm);
+      }
+      group.add(chand);
+      animatedProps.push((t) => {
+        chand.rotation.y = t * 0.22;
+        crystalMats.forEach((m, idx) => {
+          m.emissiveIntensity = 0.65 + Math.sin(t * 3.8 + idx) * 0.3;
+        });
+      });
+      // Rising golden orchestra sparkles
+      addDriftingParticles(
+        group,
+        {
+          count: 10,
+          color: 0xffe28a,
+          size: 0.038,
+          xRange: [-2.2, 2.2],
+          yRange: [0.35, 1.8],
+          zRange: [-2.75, -2.2],
+          speedY: 0.32,
+          emissive: true,
+        },
+        animatedProps
+      );
       return true;
     }
 
@@ -679,17 +793,76 @@ export function buildExtraVenueStage(
       );
       pond.position.set(-3.2, 0.04, 0.15);
       group.add(pond);
-      // Tiny swimming orange koi dots!
+      // Tiny swimming orange & golden koi fish + green lily pads & pink lotus!
       const koi1 = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.045, 0.1, 6, 10),
         new THREE.MeshStandardMaterial({ color: 0xf27949, roughness: 0.4 })
       );
       koi1.rotation.x = Math.PI / 2;
       koi1.position.set(-3.2, 0.09, 0.2);
-      group.add(koi1);
+      const koi2 = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.04, 0.09, 6, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf7c948, roughness: 0.4 })
+      );
+      koi2.rotation.x = Math.PI / 2;
+      koi2.position.set(-3.1, 0.09, -0.9);
+      group.add(koi1, koi2);
+
+      for (const [lx, lz, hasLotus] of [
+        [-3.25, -1.4, true],
+        [-3.05, 1.5, false],
+      ] as Array<[number, number, boolean]>) {
+        const pad = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.2, 0.2, 0.025, 14),
+          new THREE.MeshStandardMaterial({ color: 0x5d9c62, roughness: 0.7 })
+        );
+        pad.position.set(lx, 0.085, lz);
+        group.add(pad);
+        if (hasLotus) {
+          const lotus = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0xf7a8c0, roughness: 0.5 })
+          );
+          lotus.position.set(lx, 0.14, lz);
+          group.add(lotus);
+        }
+      }
+
+      // Carved stone garden lantern by the koi pond (clickable!)
+      const lantern = new THREE.Group();
+      addBox(lantern, 0.28, 0.46, 0.28, 0xbab4aa, 0, 0.23, 0, 0.85);
+      addBox(lantern, 0.22, 0.22, 0.22, 0xffe49c, 0, 0.56, 0, 0.2);
+      addBox(lantern, 0.42, 0.14, 0.42, 0xa8a298, 0, 0.72, 0, 0.85);
+      lantern.position.set(-3.15, 0.06, -2.35);
+      group.add(lantern);
+      interactiveProps.push({
+        id: 'park-lantern',
+        label: 'Stone Garden Lantern',
+        toast: 'A warm breeze shakes loose a shower of sakura petals!',
+        mesh: lantern,
+        bounceTarget: lantern,
+      });
+
+      // Gently drifting pink cherry-blossom petals floating across the pavilion!
+      addDriftingParticles(
+        group,
+        {
+          count: 20,
+          color: 0xfab8ca,
+          size: 0.048,
+          xRange: [-3.4, 3.4],
+          yRange: [0.35, 2.5],
+          zRange: [-2.4, 2.6],
+          speedY: -0.35,
+          speedX: 0.42,
+        },
+        animatedProps
+      );
       animatedProps.push((t) => {
         koi1.position.z = 0.2 + Math.sin(t * 0.9) * 1.1;
         koi1.position.x = -3.2 + Math.cos(t * 1.8) * 0.18;
+        koi2.position.z = -0.8 + Math.cos(t * 0.75) * 0.95;
+        koi2.position.x = -3.15 + Math.sin(t * 1.5) * 0.16;
       });
 
       // Two woven hanami picnic mats with bento boxes
@@ -756,7 +929,7 @@ export function buildExtraVenueStage(
       addBox(group, 0.26, 0.68, 5.9, theme.wallColor, -2.95, 0.34, 0.05);
       addBox(group, 0.22, 0.42, 5.9, theme.wallColor, 2.95, 0.21, 0.05);
 
-      // Distant twilight city skyline silhouettes peeking up along -x!
+      // Distant twilight city skyline silhouettes peeking up along -x + glowing crescent moon!
       const bldgColors = [0x58526e, 0x695f7a, 0x4f4b66];
       for (let i = 0; i < 4; i++) {
         const bz = -2.1 + i * 1.4;
@@ -766,6 +939,38 @@ export function buildExtraVenueStage(
         addBox(group, 0.06, 0.14, 0.14, 0xffe08a, -3.2, bh * 0.62, bz - 0.18, 0.2);
         addBox(group, 0.06, 0.14, 0.14, 0xffe08a, -3.2, bh * 0.62, bz + 0.18, 0.2);
       }
+      const moon = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.08, 10, 20, Math.PI * 1.35),
+        new THREE.MeshStandardMaterial({
+          color: 0xfff0b0,
+          emissive: 0xffd56b,
+          emissiveIntensity: 0.9,
+        })
+      );
+      moon.position.set(-3.5, 2.35, 1.55);
+      moon.rotation.y = Math.PI / 2;
+      group.add(moon);
+      addDriftingParticles(
+        group,
+        {
+          count: 14,
+          color: 0xfff4c2,
+          size: 0.036,
+          xRange: [-3.9, -3.3],
+          yRange: [1.5, 2.7],
+          zRange: [-2.6, 2.6],
+          emissive: true,
+        },
+        animatedProps
+      );
+      const roofPop = addPopcornBucket(group, 2.45, 0.08, -1.65);
+      interactiveProps.push({
+        id: 'rooftop-popcorn',
+        label: 'Rooftop Snacks',
+        toast: 'Movie magic under a glowing twilight sky!',
+        mesh: roofPop,
+        bounceTarget: roofPop,
+      });
 
       // Open-air glowing cinema screen apron at -z
       addBox(group, 4.6, 0.28, 0.28, 0x3b3545, 0, 0.14, -2.85);
@@ -838,6 +1043,28 @@ export function buildExtraVenueStage(
       scope.rotation.z = Math.PI / 3;
       scope.position.set(-3.2, 1.85, 1.2);
       group.add(scope);
+      interactiveProps.push({
+        id: 'observatory-scope',
+        label: 'Brass Telescope',
+        toast: 'Spotted Jupiter’s moons sparkling bright tonight!',
+        mesh: scope,
+        bounceTarget: scope,
+      });
+
+      // Twinkling deep-space starfield dome particles floating around the upper observatory rim!
+      addDriftingParticles(
+        group,
+        {
+          count: 22,
+          color: 0xfff3c4,
+          size: 0.04,
+          xRange: [-3.4, 3.4],
+          yRange: [1.55, 2.75],
+          zRange: [-2.4, 2.7],
+          emissive: true,
+        },
+        animatedProps
+      );
 
       // Orbiting miniature glowing planetarium mobile in front center (-z)!
       const mobileGroup = new THREE.Group();
@@ -875,10 +1102,18 @@ export function buildExtraVenueStage(
       const domeLight = new THREE.PointLight(0xffd780, 1.7, 9);
       domeLight.position.set(0, 1.35, -2.6);
       group.add(domeLight);
+      interactiveProps.push({
+        id: 'observatory-mobile',
+        label: 'Solar System Mobile',
+        toast: 'Whoosh! The miniature planets spin in cozy harmony!',
+        mesh: sun,
+        bounceTarget: mobileGroup,
+      });
 
       animatedProps.push((t) => {
         mobileGroup.rotation.y = t * 0.75;
         sun.scale.setScalar(1 + Math.sin(t * 2.5) * 0.06);
+        starRing.rotation.z = t * 0.12;
       });
       return true;
     }
